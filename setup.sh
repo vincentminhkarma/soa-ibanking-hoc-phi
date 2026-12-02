@@ -2,7 +2,7 @@
 # Cài đặt và khởi chạy toàn bộ hệ thống bằng MỘT lệnh:
 #     ./setup.sh
 # Yêu cầu duy nhất: Docker Desktop (hoặc Docker Engine + Compose v2).
-# Python 3.11+ là tuỳ chọn, chỉ để chạy bộ kiểm thử tự động.
+# Python 3.11+ là tuỳ chọn, chỉ để tạo thêm giao dịch mẫu.
 # Windows: chạy trong Git Bash hoặc WSL.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -40,7 +40,7 @@ for i in 1 2 3; do
 done
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 
-step "4/4 Môi trường kiểm thử Python và giao dịch mẫu (tuỳ chọn)"
+step "4/4 Tạo lịch sử giao dịch mẫu (tuỳ chọn)"
 PY=""
 for c in python3.11 python3 python; do
   if command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then PY=$c; break; fi
@@ -50,10 +50,7 @@ if [ -z "$PY" ]; then
 else
   "$PY" -m venv .venv
   VPY=.venv/bin/python; [ -x "$VPY" ] || VPY=.venv/Scripts/python.exe
-  "$VPY" -m pip install -q --upgrade pip
-  "$VPY" -m pip install -q -r tests/requirements.txt
-  echo "Đã cài thư viện kiểm thử vào .venv ($("$VPY" --version))."
-  echo "Chạy test: $VPY -m pytest"
+  "$VPY" -m pip install -q httpx==0.28.1
   echo "Tạo lịch sử giao dịch mẫu (bỏ qua nếu đã có)..."
   "$VPY" scripts/seed_demo.py || echo "Chưa tạo được giao dịch mẫu; chạy lại sau: $VPY scripts/seed_demo.py"
 fi
