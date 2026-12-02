@@ -1,8 +1,8 @@
 """Nạp module logic thuần theo đường dẫn file.
 
 Các service đều có package tên `app`, nên không thể import kiểu thông thường cho
-nhiều service trong cùng một phiên pytest. Các module được nạp ở đây đều **không
-có import tương đối** và không phụ thuộc database, nên nạp theo file là đủ.
+nhiều service trong cùng một phiên pytest. Các module được nạp ở đây đều không
+có import tương đối và không phụ thuộc database, nên nạp theo file là đủ.
 """
 import importlib.util
 import sys

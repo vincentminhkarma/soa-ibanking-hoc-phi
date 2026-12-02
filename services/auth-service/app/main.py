@@ -1,4 +1,4 @@
-"""auth-service — sở hữu dữ liệu người dùng và phát hành JWT."""
+"""auth-service: sở hữu dữ liệu người dùng và phát hành JWT."""
 import bcrypt
 from fastapi import Depends
 from sqlalchemy import select

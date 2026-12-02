@@ -9,8 +9,7 @@ from fastapi.security import APIKeyHeader
 from .config import INTERNAL_TOKEN, JWT_ALG, JWT_EXPIRES_MIN, JWT_SECRET
 from .errors import APIError
 
-# Swagger UI bỏ qua tham số header tên "Authorization" (luật OpenAPI), nên khai báo thành
-# security scheme: trang /docs có nút Authorize, dán "Bearer <access_token>" một lần cho mọi endpoint.
+# Khai báo dạng security scheme để trang /docs có nút Authorize nhập Bearer token.
 bearer_header = APIKeyHeader(
     name="Authorization",
     scheme_name="Bearer",

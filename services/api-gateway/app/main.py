@@ -1,4 +1,4 @@
-"""api-gateway — điểm vào duy nhất của hệ thống.
+"""api-gateway: điểm vào duy nhất của hệ thống.
 
 Trách nhiệm:
   - Định tuyến theo tiền tố URI tới đúng microservice (không chứa nghiệp vụ).
@@ -148,8 +148,7 @@ async def proxy(path: str, request: Request) -> Response:
     )
 
 
-# Mỗi method một route để OpenAPI có operationId riêng. Một api_route chung 5 method sinh
-# operationId trùng nhau, khiến Swagger UI gửi nhầm method (bấm Execute ở GET mà request đi PATCH).
+# Tách route theo từng method để mỗi route có operationId riêng, tránh Swagger UI gửi nhầm method.
 for _method in ("GET", "POST", "PUT", "PATCH", "DELETE"):
     app.add_api_route(
         "/api/v1/{path:path}",

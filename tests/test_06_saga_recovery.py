@@ -1,4 +1,4 @@
-"""PostgreSQL/HTTP thật; chỉ chèn mất phản hồi sau khi thao tác remote đã commit."""
+"""Kiểm thử phục hồi saga khi mất phản hồi sau lúc service khác đã commit (PostgreSQL và HTTP thật)."""
 import importlib
 import importlib.util
 import logging
@@ -15,7 +15,7 @@ from conftest import ACCOUNT_URL, INTERNAL_HEADERS, TUITION_URL, Client, fee_sta
 from common.errors import APIError
 from common.security import CurrentUser
 
-# Gán trong fixture payment_runtime (payment-service được nạp động); khai báo để type checker biết tên.
+# Các biến dưới đây được gán trong fixture payment_runtime.
 payment_main: Any
 payment_reconcile: Any
 ConfirmPaymentRequest: Any

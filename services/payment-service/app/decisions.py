@@ -1,4 +1,4 @@
-"""Bảng quyết định của job đối soát — logic thuần, không phụ thuộc DB/HTTP.
+"""Bảng quyết định của job đối soát (logic thuần, không phụ thuộc DB/HTTP).
 
 Tách riêng để unit-test trực tiếp mà không cần dựng cả hệ thống.
 """

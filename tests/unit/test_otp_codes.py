@@ -13,7 +13,7 @@ def test_ma_otp_luon_dung_6_chu_so():
 
 
 def test_ma_otp_du_ngau_nhien():
-    """200 lần sinh phải ra nhiều giá trị khác nhau — chống sinh mã tĩnh."""
+    """200 lần sinh phải ra nhiều giá trị khác nhau (không sinh mã cố định)."""
     assert len({codes.generate_code() for _ in range(200)}) > 150
 
 

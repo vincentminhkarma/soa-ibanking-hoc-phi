@@ -4,7 +4,7 @@ httpx==0.28.1
 fastapi==0.115.6
 pyjwt==2.10.1
 # Dựng lại trạng thái giao dịch treo cho test đối soát.
-# Không ghim cứng: bản binary phải có wheel khớp phiên bản Python của máy chấm.
+# Không ghim cứng phiên bản để pip chọn được wheel khớp với Python trên máy chạy test.
 psycopg[binary]>=3.2.10
 opentelemetry-api==1.30.0
 opentelemetry-sdk==1.30.0

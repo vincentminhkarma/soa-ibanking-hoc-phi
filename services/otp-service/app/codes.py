@@ -19,12 +19,12 @@ def generate_code() -> str:
 
 
 def hash_code(code: str) -> str:
-    """Băm SHA-256 kèm pepper — không bao giờ lưu mã dạng plaintext."""
+    """Băm SHA-256 kèm pepper, không lưu mã dạng plaintext."""
     return hashlib.sha256((OTP_PEPPER + code).encode()).hexdigest()
 
 
 def mask_email(email: str) -> str:
-    """mi*******@tdtu.edu.vn — đủ để người dùng nhận ra hộp thư của mình."""
+    """Che bớt email, ví dụ mi*******@tdtu.edu.vn, vẫn đủ để người dùng nhận ra hộp thư."""
     name, _, domain = email.partition("@")
     keep = name[:2] if len(name) > 2 else name[:1]
     return f"{keep}{'*' * max(len(name) - len(keep), 3)}@{domain}"

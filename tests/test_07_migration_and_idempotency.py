@@ -5,7 +5,7 @@
    trong một schema PostgreSQL riêng rồi chạy đúng các câu lệnh migration thật.
 2. Reference của sổ cái là UNIQUE toàn hệ thống. Dùng lại reference cho tài
    khoản / số tiền / chiều khác phải bị từ chối, không được báo replay thành
-   công — nếu không job đối soát sẽ chốt "đã hoàn tiền" cho giao dịch chưa hoàn.
+   công, nếu không job đối soát sẽ chốt "đã hoàn tiền" cho giao dịch chưa hoàn.
 """
 import os
 from decimal import Decimal

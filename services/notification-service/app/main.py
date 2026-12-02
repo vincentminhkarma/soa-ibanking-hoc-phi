@@ -1,4 +1,4 @@
-"""notification-service — cổng ra duy nhất tới hệ thống email (external service).
+"""notification-service: cổng ra duy nhất tới hệ thống email (external service).
 
 Tách riêng để các service nghiệp vụ không phải biết gì về SMTP; muốn đổi sang
 SendGrid/SES chỉ sửa ở đây.

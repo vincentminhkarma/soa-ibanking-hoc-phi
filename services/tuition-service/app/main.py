@@ -1,4 +1,4 @@
-"""tuition-service — sở hữu dữ liệu sinh viên và công nợ học phí.
+"""tuition-service: sở hữu dữ liệu sinh viên và công nợ học phí.
 
 Tình huống concurrency 5.2 của đề bài (hai người cùng đóng một khoản học phí)
 được xử lý ở `mark_paid`: khoá dòng học phí rồi mới đổi trạng thái, nên chỉ
@@ -153,7 +153,7 @@ def create_fee(req: CreateFeeRequest, db: Session = Depends(get_session)) -> Fee
     response_model=FeeStateResponse,
     tags=["internal"],
     dependencies=[InternalOnly],
-    summary="Gạch nợ học phí — chỉ thành công một lần duy nhất",
+    summary="Gạch nợ học phí (chỉ thành công một lần duy nhất)",
     responses={409: {"description": "Khoản học phí đã được thanh toán bởi giao dịch khác"}},
 )
 def mark_paid(fee_id: str, req: PayFeeRequest, db: Session = Depends(get_session)) -> FeeStateResponse:
@@ -183,7 +183,7 @@ def mark_paid(fee_id: str, req: PayFeeRequest, db: Session = Depends(get_session
     response_model=FeeStateResponse,
     tags=["internal"],
     dependencies=[InternalOnly],
-    summary="Huỷ gạch nợ — bước bù trừ (compensation) của saga",
+    summary="Huỷ gạch nợ: bước bù trừ (compensation) của saga",
 )
 def revert(fee_id: str, req: PayFeeRequest, db: Session = Depends(get_session)) -> FeeStateResponse:
     fee = _lock_fee(db, fee_id)

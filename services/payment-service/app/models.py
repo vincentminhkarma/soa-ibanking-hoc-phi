@@ -28,7 +28,7 @@ class Payment(Base):
     """Giao dịch thanh toán học phí (saga orchestrator state).
 
     `uq_payment_success_fee` là partial unique index: tối đa MỘT giao dịch
-    SUCCESS cho mỗi khoản học phí — lớp bảo vệ thứ hai bên cạnh khoá dòng ở
+    SUCCESS cho mỗi khoản học phí, là lớp bảo vệ thứ hai bên cạnh khoá dòng ở
     tuition-service.
     """
 
@@ -61,7 +61,7 @@ class Payment(Base):
 
     otp_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    # Thời điểm vào PROCESSING — job đối soát dựa vào đây để biết giao dịch treo
+    # Thời điểm vào PROCESSING. Job đối soát dựa vào đây để biết giao dịch treo
     # bao lâu, thay vì created_at (người dùng có thể ngồi nhập OTP rất lâu).
     processing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -86,7 +86,7 @@ class Payment(Base):
 
 
 class PaymentEvent(Base):
-    """Nhật ký từng bước của saga — phục vụ trace và giải thích khi demo."""
+    """Nhật ký từng bước của saga, dùng để trace và giải thích khi demo."""
 
     __tablename__ = "payment_events"
 

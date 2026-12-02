@@ -163,7 +163,7 @@ def error_code(resp: httpx.Response) -> str:
 
 
 def pay_flow(client: Client, student_code: str) -> httpx.Response:
-    """Tạo giao dịch, lấy OTP và xác nhận — luồng hạnh phúc rút gọn."""
+    """Tạo giao dịch, lấy OTP và xác nhận (luồng thành công rút gọn)."""
     created = client.create_payment(student_code)
     created.raise_for_status()
     payment_id = created.json()["payment"]["id"]

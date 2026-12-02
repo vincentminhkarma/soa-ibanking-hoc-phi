@@ -1,4 +1,4 @@
-/* Giao diện iBanking — CSS thuần, không phụ thuộc CDN để demo được cả khi offline. */
+/* Giao diện iBanking: CSS thuần, không phụ thuộc CDN nên chạy được cả khi offline. */
 :root {
   --navy: #0f3d75;
   --navy-dark: #0b2d57;

@@ -27,7 +27,7 @@ STUCK_AFTER_SECONDS = int(os.getenv("RECONCILE_STUCK_AFTER_SECONDS", "60"))
 INTERVAL_SECONDS = int(os.getenv("RECONCILE_INTERVAL_SECONDS", "30"))
 
 # processing_at NULL (dòng do bản cũ ghi trong lúc nâng cấp cuốn chiếu) sẽ bị mọi
-# so sánh `<` loại bỏ và treo vĩnh viễn — lùi về created_at để vẫn quét được.
+# so sánh `<` loại bỏ và treo vĩnh viễn, nên lùi về created_at để vẫn quét được.
 _STUCK_SINCE = func.coalesce(Payment.processing_at, Payment.created_at)
 
 

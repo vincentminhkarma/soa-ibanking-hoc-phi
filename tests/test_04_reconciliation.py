@@ -2,7 +2,7 @@
 
 Không thể "giết" tiến trình giữa saga một cách tin cậy trong test, nên ta dựng
 lại đúng trạng thái hỏng đó bằng cách: gọi thẳng các bước nội bộ rồi ép trạng
-thái `PROCESSING` trong database — y như khi payment-service chết giữa chừng.
+thái `PROCESSING` trong database, giống như khi payment-service chết giữa chừng.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -19,7 +19,7 @@ PAYMENT_DSN = os.getenv("PAYMENT_DSN", "postgresql://ibanking:ibanking@localhost
 
 
 def force_stuck(payment_id: str, seconds_ago: int = 300) -> None:
-    """Ép giao dịch về trạng thái treo — mô phỏng tiến trình chết giữa saga."""
+    """Ép giao dịch về trạng thái treo, mô phỏng tiến trình chết giữa saga."""
     with psycopg.connect(PAYMENT_DSN, autocommit=True) as conn:
         conn.execute(
             "UPDATE payments SET status = 'PROCESSING', "

@@ -1,4 +1,4 @@
-"""otp-service — sinh, gửi và xác thực OTP một lần dùng.
+"""otp-service: sinh, gửi và xác thực OTP dùng một lần.
 
 Quy tắc theo đề bài: OTP gắn với một giao dịch, không trùng OTP đang hiệu lực
 của giao dịch khác, hạn 5 phút, chỉ dùng thành công một lần.

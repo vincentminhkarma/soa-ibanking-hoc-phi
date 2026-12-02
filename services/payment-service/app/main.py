@@ -1,7 +1,7 @@
-"""payment-service — điều phối (orchestrator) toàn bộ luồng thanh toán học phí.
+"""payment-service: điều phối (orchestrator) toàn bộ luồng thanh toán học phí.
 
 Giao dịch trải trên 3 service nên không thể dùng một transaction ACID duy nhất.
-Ở đây dùng **saga có bù trừ**: mỗi bước là một transaction cục bộ, nếu bước sau
+Ở đây dùng saga có bù trừ: mỗi bước là một transaction cục bộ, nếu bước sau
 hỏng thì chạy bước bù trừ cho bước trước.
 
     trừ tiền (account-service)  ->  gạch nợ (tuition-service)  ->  SUCCESS
@@ -228,14 +228,14 @@ def confirm_payment(
     if payment.status == PROCESSING:
         raise APIError(409, "PAYMENT_IN_PROGRESS", "Giao dịch đang được xử lý.")
 
-    # Bước 1 — OTP. otp-service đảm bảo mã chỉ dùng được một lần, nên hai request
+    # Bước 1: OTP. otp-service đảm bảo mã chỉ dùng được một lần, nên hai request
     # xác nhận song song cho cùng giao dịch thì chỉ một request đi tiếp được.
     call_service(
         "POST", f"{OTP_SERVICE_URL}/internal/otp/verify", json={"payment_id": payment.id, "code": req.otp_code}
     )
     _event(db, payment.id, "OTP_VERIFIED", "OK")
 
-    # Bước 2 — chốt trạng thái PROCESSING dưới khoá dòng để chặn xác nhận trùng.
+    # Bước 2: chốt trạng thái PROCESSING dưới khoá dòng để chặn xác nhận trùng.
     payment = _owned(db, payment_id, user, lock=True)
     if payment.status != PENDING_OTP:
         raise APIError(409, "PAYMENT_IN_PROGRESS", "Giao dịch đang được xử lý hoặc đã kết thúc.")
@@ -303,7 +303,7 @@ def confirm_payment(
     _event(db, payment.id, "PAYMENT_COMPLETED", "OK")
     db.commit()
 
-    # Bước 6 — biên lai. Email hỏng không được phép làm hỏng giao dịch đã thành công.
+    # Bước 6: biên lai. Email hỏng không được phép làm hỏng giao dịch đã thành công.
     try:
         call_service(
             "POST",

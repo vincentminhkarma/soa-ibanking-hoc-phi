@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Tạo lịch sử giao dịch mẫu bằng chính luồng thanh toán thật (gateway → OTP qua MailHog → saga).
+"""Tạo lịch sử giao dịch mẫu bằng chính luồng thanh toán thật (gateway -> OTP qua MailHog -> saga).
 
 Chạy sau khi hệ thống đã UP:  .venv/bin/python scripts/seed_demo.py
 Chạy lại không tạo trùng: khoản học phí đã đóng thì bỏ qua.
-Không đụng tới 4 tài khoản và 5 MSSV dùng cho kịch bản demo (minhnguyen, thuha, quocbao, itdu; 522H0001–522H0005).
+Không đụng tới 4 tài khoản và 5 MSSV dùng cho kịch bản demo (minhnguyen, thuha, quocbao, itdu; 522H0001-522H0005).
 """
 import os
 import re

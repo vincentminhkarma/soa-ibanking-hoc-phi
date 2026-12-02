@@ -1,4 +1,4 @@
-"""account-service — sở hữu số dư và lịch sử giao dịch.
+"""account-service: sở hữu số dư và lịch sử giao dịch.
 
 Điểm cốt lõi: mọi thay đổi số dư đều đi qua `_lock_account()` dùng
 SELECT ... FOR UPDATE nên hai giao dịch đồng thời trên cùng một tài khoản bị
@@ -181,7 +181,7 @@ def read_account(user_id: str, db: Session = Depends(get_session)) -> AccountRes
     response_model=TransactionItem,
     tags=["internal"],
     dependencies=[InternalOnly],
-    summary="Tra bút toán theo reference — dùng cho đối soát giao dịch treo",
+    summary="Tra bút toán theo reference (dùng cho đối soát giao dịch treo)",
     responses={404: {"description": "Chưa có bút toán nào với reference này"}},
 )
 def read_entry(user_id: str, reference: str, db: Session = Depends(get_session)) -> TransactionItem:
@@ -211,7 +211,7 @@ def debit(user_id: str, req: MoveMoneyRequest, db: Session = Depends(get_session
     response_model=MoveMoneyResponse,
     tags=["internal"],
     dependencies=[InternalOnly],
-    summary="Hoàn tiền — bước bù trừ (compensation) của saga",
+    summary="Hoàn tiền: bước bù trừ (compensation) của saga",
 )
 def credit(user_id: str, req: MoveMoneyRequest, db: Session = Depends(get_session)) -> MoveMoneyResponse:
     return _apply(db, user_id, req, "CREDIT")

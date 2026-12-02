@@ -1,33 +1,42 @@
-# Phân hệ đóng học phí — iBanking (Microservices)
+# Phân hệ đóng học phí iBanking theo kiến trúc Microservices
 
-> **Dự án giữa kỳ — Kiến trúc Hướng Dịch vụ (504070), HK1/2026-2027 — Đại học Tôn Đức Thắng**
-> Hệ thống mô phỏng phân hệ thanh toán học phí của ứng dụng iBanking: đăng nhập → tra cứu học phí theo MSSV → thanh toán → xác thực OTP qua email → cập nhật số dư, gạch nợ, lưu lịch sử — có xử lý transaction và concurrency.
+Đồ án giữa kỳ môn Kiến trúc Hướng Dịch vụ (504070), học kỳ 1 năm học 2026-2027, Khoa Công nghệ Thông tin, Trường Đại học Tôn Đức Thắng.
 
-| | |
+## 1. Thông tin nhóm
+
+Nhóm 11. Giảng viên hướng dẫn: Dương Hữu Phúc.
+
+| STT | Họ và tên | MSSV |
+|:-:|---|---|
+| 1 | Lê Nam Giang | 523H0020 |
+| 2 | Nguyễn Gia Nhật Khánh | 523H0149 |
+| 3 | Nguyễn Hoàng Thanh Minh | 519H0194 |
+
+## 2. Giới thiệu
+
+Hệ thống mô phỏng chức năng đóng học phí trong ứng dụng iBanking. Người dùng đăng nhập bằng username/password, nhập MSSV để tra cứu học phí, xác nhận giao dịch rồi nhập mã OTP được gửi qua email. Khi OTP hợp lệ, hệ thống trừ số dư, gạch nợ học phí, lưu lịch sử giao dịch và gửi email xác nhận cho người nộp tiền.
+
+Các điểm chính của hệ thống:
+
+- 6 microservice và 1 API Gateway, mỗi service có database riêng.
+- Luồng thanh toán đi qua nhiều service được điều phối theo mô hình saga: nếu một bước lỗi thì chạy bước bù trừ (hoàn tiền). Giao dịch bị treo giữa chừng được job đối soát xử lý lại.
+- Hai tình huống đồng thời của đề bài được xử lý bằng khoá dòng (`SELECT ... FOR UPDATE`) kết hợp ràng buộc trong database.
+- OTP 6 chữ số gắn với một giao dịch, hiệu lực 5 phút, chỉ dùng được một lần, bị khoá sau 5 lần nhập sai.
+- Có unit test, integration/E2E test, concurrency test và distributed tracing (OpenTelemetry, Jaeger).
+
+## 3. Công nghệ sử dụng
+
+| Thành phần | Công nghệ |
 |---|---|
-| **Kiến trúc** | 6 microservice + API Gateway, mỗi service một database riêng |
-| **Backend** | Python 3.11 · FastAPI · SQLAlchemy 2 · PostgreSQL 16 |
-| **Frontend** | Web application (HTML/CSS/JavaScript thuần, phục vụ bởi nginx) |
-| **Triển khai** | Docker Compose — 11 container, bao gồm Jaeger |
-| **Kiểm thử** | Unit độc lập Docker, integration/E2E, concurrency, phục hồi saga và distributed tracing |
+| Backend | Python 3.11, FastAPI, SQLAlchemy 2, Pydantic 2 |
+| Cơ sở dữ liệu | PostgreSQL 16 |
+| Giao diện | HTML, CSS, JavaScript thuần, chạy trên nginx |
+| Email | SMTP, dùng MailHog để nhận email khi chạy thử |
+| Tracing | OpenTelemetry, Jaeger |
+| Triển khai | Docker, Docker Compose |
+| Kiểm thử | pytest, httpx |
 
----
-
-## 1. Mục lục tài liệu
-
-| Tài liệu | Nội dung |
-|---|---|
-| [docs/01-phan-tich-nghiep-vu.md](docs/01-phan-tich-nghiep-vu.md) | Use Case Diagram, đặc tả use case, sơ đồ trạng thái, **ERD**, ràng buộc dữ liệu |
-| [docs/02-kien-truc-microservices.md](docs/02-kien-truc-microservices.md) | **Microservices Architecture Diagram**, trách nhiệm từng service, giao tiếp, sequence diagram, giải thích thiết kế |
-| [docs/03-thiet-ke-rest-api.md](docs/03-thiet-ke-rest-api.md) | Thiết kế REST API: URI, method, request/response, status code, error code |
-| [docs/04-transaction-concurrency.md](docs/04-transaction-concurrency.md) | Cơ chế transaction, saga bù trừ, khoá dòng, hai tình huống đồng thời |
-| [docs/05-huong-dan-su-dung-va-demo.md](docs/05-huong-dan-su-dung-va-demo.md) | Hướng dẫn sử dụng, dữ liệu mẫu, kịch bản demo, câu hỏi thường gặp |
-| [Báo cáo Word](docs/BaoCao.docx) · [Báo cáo PDF](docs/BaoCao.pdf) | Lê Nam Giang — 523H0020; Nguyễn Gia Nhật Khánh — 523H0149; Nguyễn Hoàng Thanh Minh — 519H0194; GVHD Dương Hữu Phúc |
-| [Slide trình bày](docs/Slide.pptx) | Slide báo cáo giữa kỳ |
-
----
-
-## 2. Kiến trúc tổng quan
+## 4. Kiến trúc hệ thống
 
 ```mermaid
 flowchart LR
@@ -45,224 +54,301 @@ flowchart LR
 
 | Service | Cổng | Trách nhiệm | Database |
 |---|---|---|---|
-| **api-gateway** | 8080 | Điểm vào duy nhất, định tuyến, xác thực JWT, chặn `/internal/*`, correlation id | — |
-| **auth-service** | 8001 | Đăng nhập username/password (bcrypt), phát hành JWT, hồ sơ người dùng | `authdb` |
-| **account-service** | 8002 | Số dư khả dụng, trừ/hoàn tiền có khoá dòng, sổ cái giao dịch | `accountdb` |
-| **tuition-service** | 8003 | Sinh viên, công nợ học phí, tra cứu theo MSSV, gạch nợ | `tuitiondb` |
-| **payment-service** | 8004 | Orchestrator saga: OTP → trừ tiền → gạch nợ → biên lai, bù trừ khi lỗi | `paymentdb` |
-| **otp-service** | 8005 | Sinh OTP không trùng, hạn 5 phút, dùng một lần, chặn brute-force | `otpdb` |
-| **notification-service** | 8006 | Cổng ra duy nhất tới email (SMTP), template OTP và biên lai | `notificationdb` |
+| api-gateway | 8080 | Điểm vào duy nhất: định tuyến, xác thực JWT, chặn `/internal/*`, gắn request id | Không có |
+| auth-service | 8001 | Đăng nhập (mật khẩu băm bcrypt), phát hành JWT, thông tin người dùng | `authdb` |
+| account-service | 8002 | Số dư, trừ/hoàn tiền có khoá dòng, sổ cái giao dịch | `accountdb` |
+| tuition-service | 8003 | Sinh viên, khoản học phí, tra cứu theo MSSV, gạch nợ | `tuitiondb` |
+| payment-service | 8004 | Điều phối saga: OTP, trừ tiền, gạch nợ, biên lai, bù trừ khi lỗi, job đối soát | `paymentdb` |
+| otp-service | 8005 | Sinh và xác thực OTP: không trùng, hạn 5 phút, dùng một lần | `otpdb` |
+| notification-service | 8006 | Gửi email qua SMTP (OTP và biên lai) | `notificationdb` |
 
----
+Trình duyệt chỉ gọi tới nginx (cổng 3000). nginx chuyển các request `/api` sang API Gateway nên web và API cùng origin. Gateway kiểm tra JWT rồi chuyển tiếp request tới service tương ứng. `payment-service` gọi các service còn lại qua REST, dùng các endpoint `/internal/*` được bảo vệ bằng internal token. Sơ đồ kiến trúc và phần giải thích chi tiết nằm ở `docs/02-kien-truc-microservices.md`.
 
-## 3. Hướng dẫn cài đặt
+## 5. Cấu trúc thư mục
 
-### Cài đặt nhanh — một lệnh
-
-```bash
-git clone https://github.com/vincentminhkarma/soa-ibanking-hoc-phi.git
-cd soa-ibanking-hoc-phi
-./setup.sh
+```
+.
+├── docker-compose.yml         # 11 container: 7 service, PostgreSQL, MailHog, Jaeger, web
+├── setup.sh                   # cài đặt và khởi chạy bằng một lệnh
+├── .env.example               # cấu hình mẫu
+├── pytest.ini                 # cấu hình pytest
+├── db/init/                   # SQL tạo 6 database
+├── services/
+│   ├── Dockerfile             # dùng chung cho mọi service (chọn service bằng build-arg SERVICE)
+│   ├── requirements.txt
+│   ├── common/                # mã dùng chung: cấu hình, DB, lỗi, gọi HTTP nội bộ, JWT, logging/tracing
+│   ├── api-gateway/
+│   ├── auth-service/
+│   ├── account-service/
+│   ├── tuition-service/
+│   ├── payment-service/
+│   ├── otp-service/
+│   └── notification-service/
+├── web/
+│   ├── nginx.conf             # phục vụ file tĩnh và proxy /api sang gateway
+│   └── html/                  # index.html, styles.css, app.js
+├── scripts/seed_demo.py       # tạo thêm lịch sử giao dịch mẫu
+├── tests/                     # integration/E2E, concurrency, recovery test
+│   └── unit/                  # unit test, không cần Docker
+└── docs/                      # tài liệu thiết kế, báo cáo, slide, minh chứng kiểm thử
 ```
 
-`setup.sh` tự làm hết: kiểm tra Docker (macOS tự mở Docker Desktop nếu đang tắt), tạo `.env` từ `.env.example`, build 7 image và chạy 11 container chờ đến khi healthy, cài thư viện kiểm thử vào `.venv` nếu máy có Python ≥ 3.11, rồi in địa chỉ truy cập. Windows: chạy trong Git Bash hoặc WSL. Các mục 3.1–4 dưới đây là phần làm tay tương đương.
+Mỗi service nằm trong `services/<tên-service>/app/` gồm `main.py` (API), `models.py` (bảng dữ liệu), `schemas.py` (request/response) và `seed.py` (dữ liệu mẫu) tuỳ service.
 
-### 3.1. Yêu cầu môi trường
+## 6. Cài đặt và khởi chạy
 
-| Phần mềm | Phiên bản tối thiểu | Ghi chú |
-|---|---|---|
-| Docker Desktop (hoặc Docker Engine) | 24+ | Kèm Docker Compose v2 |
-| RAM trống | ~3 GB | 11 container, gồm Jaeger |
-| Python (chỉ để chạy test) | 3.11 | Khớp runtime Docker và các dependency đã pin |
+### 6.1. Yêu cầu
 
-Các cổng cần trống: `3000`, `8080`, `8001`–`8006`, `5433`, `1025`, `8025`, `16686`. OTLP `4318` chỉ dùng trong mạng Docker.
+- Docker Desktop (hoặc Docker Engine) có Docker Compose v2.
+- Khoảng 3 GB RAM trống cho 11 container.
+- Python 3.11 nếu muốn chạy test tự động (không cần để chạy hệ thống).
+- Các cổng còn trống: `3000`, `8080`, `8001`-`8006`, `5433`, `1025`, `8025`, `16686`.
 
-### 3.2. Cấu hình (tuỳ chọn)
+### 6.2. Cách 1: chạy bằng script
 
-Mọi biến môi trường đều **có giá trị mặc định** nên hệ thống chạy được ngay. Muốn tuỳ chỉnh:
+Giải nén file nộp, mở Terminal tại thư mục dự án rồi chạy:
+
+```bash
+bash setup.sh
+```
+
+Script lần lượt:
+
+1. Kiểm tra Docker (trên macOS tự mở Docker Desktop nếu đang tắt).
+2. Tạo file `.env` từ `.env.example` nếu chưa có.
+3. Build 7 image, khởi chạy 11 container và chờ đến khi tất cả sẵn sàng.
+4. Nếu máy có Python 3.11 trở lên: tạo môi trường `.venv`, cài thư viện kiểm thử và tạo thêm lịch sử giao dịch mẫu.
+
+Lần chạy đầu cần mạng để tải image và thư viện, mất khoảng 2-4 phút. Trên Windows, chạy lệnh trong Git Bash hoặc WSL.
+
+### 6.3. Cách 2: chạy bằng Docker Compose
 
 ```bash
 cp .env.example .env
+docker compose up -d --build --wait
 ```
 
-| Biến | Mặc định | Ý nghĩa |
-|---|---|---|
-| `JWT_SECRET` | `tdtu-soa-midterm-jwt-secret` | Khoá ký JWT |
-| `INTERNAL_TOKEN` | `tdtu-soa-internal-token` | Token cho lời gọi service-to-service |
-| `OTP_TTL_SECONDS` | `300` | Thời hạn OTP — **5 phút theo đề bài** |
-| `OTP_MAX_ATTEMPTS` | `5` | Số lần nhập sai tối đa |
-| `LOCK_HOLD_MS` | `150` | Kéo dài thời gian giữ khoá để **quan sát** tranh chấp khi demo; đặt `0` khi đo hiệu năng |
-| `RECONCILE_INTERVAL_SECONDS` / `RECONCILE_STUCK_AFTER_SECONDS` | `30` / `60` | Chu kỳ job và tuổi tối thiểu của PROCESSING cần đối soát |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://jaeger:4318` | Nhận span OTLP HTTP nội mạng Docker |
-| `SMTP_HOST` / `SMTP_PORT` | `mailhog` / `1025` | Đổi sang SMTP thật nếu muốn gửi mail ra ngoài |
-
----
-
-## 4. Hướng dẫn khởi chạy
-
-```bash
-docker compose up -d --build
-```
-
-Lệnh này build 7 image, khởi tạo PostgreSQL với 6 database, nạp dữ liệu mẫu và chờ health check theo đúng thứ tự phụ thuộc. Lần đầu mất khoảng 2–4 phút.
-
-Kiểm tra toàn hệ thống đã sẵn sàng:
+Bước tạo `.env` có thể bỏ qua vì mọi biến đều có giá trị mặc định. Kiểm tra hệ thống sau khi chạy:
 
 ```bash
 docker compose ps
 curl -s http://localhost:8080/health/services
 ```
 
+Hệ thống sẵn sàng khi tất cả service đều `UP`:
+
 ```json
-{"status":"UP","services":{"auth-service":"UP","account-service":"UP","tuition-service":"UP",
-"payment-service":"UP","otp-service":"UP","notification-service":"UP"}}
+{"status":"UP","services":{"auth-service":"UP","account-service":"UP","tuition-service":"UP","payment-service":"UP","otp-service":"UP","notification-service":"UP"}}
 ```
 
-### Các địa chỉ chính
+### 6.4. Cấu hình
 
-| Thành phần | URL |
+Các biến môi trường đặt trong file `.env` (xem mẫu ở `.env.example`):
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | `ibanking`, `ibanking` | Tài khoản PostgreSQL |
+| `JWT_SECRET` | `tdtu-soa-midterm-jwt-secret` | Khoá ký JWT |
+| `JWT_EXPIRES_MIN` | `60` | Thời hạn access token (phút) |
+| `INTERNAL_TOKEN` | `tdtu-soa-internal-token` | Token cho lời gọi giữa các service |
+| `OTP_TTL_SECONDS` | `300` | Thời hạn OTP, 5 phút theo đề bài |
+| `OTP_MAX_ATTEMPTS` | `5` | Số lần nhập sai OTP tối đa |
+| `LOCK_HOLD_MS` | `150` | Giữ khoá lâu hơn một chút để dễ quan sát tranh chấp khi demo; đặt `0` khi đo hiệu năng |
+| `RECONCILE_INTERVAL_SECONDS` | `30` | Chu kỳ chạy job đối soát (giây) |
+| `RECONCILE_STUCK_AFTER_SECONDS` | `60` | Giao dịch ở trạng thái PROCESSING lâu hơn mức này thì được đối soát |
+| `SMTP_HOST`, `SMTP_PORT` | `mailhog`, `1025` | Máy chủ gửi email; đổi sang SMTP thật nếu muốn gửi email ra ngoài |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://jaeger:4318` | Địa chỉ nhận trace của Jaeger |
+
+Sau khi sửa `.env`, chạy lại `docker compose up -d --wait` để áp dụng.
+
+### 6.5. Địa chỉ truy cập
+
+| Thành phần | Địa chỉ |
 |---|---|
-| **Giao diện web** | <http://localhost:3000> |
-| API Gateway | <http://localhost:8080> · [Swagger](http://localhost:8080/docs) · [danh sách service](http://localhost:8080/services) |
-| **Hộp thư MailHog** (xem email OTP/biên lai) | <http://localhost:8025> |
-| Swagger từng service | <http://localhost:8001/docs> … <http://localhost:8006/docs> |
-| PostgreSQL | `localhost:5433` — user/password mặc định `ibanking` |
-| Jaeger | <http://localhost:16686> — xem trace, quan hệ span và thời gian từng lời gọi |
+| Giao diện web | http://localhost:3000 |
+| API Gateway (Swagger) | http://localhost:8080/docs |
+| Swagger của từng service | http://localhost:8001/docs đến http://localhost:8006/docs |
+| MailHog (xem email OTP và biên lai) | http://localhost:8025 |
+| Jaeger (xem trace) | http://localhost:16686 |
+| PostgreSQL | `localhost:5433`, user/password `ibanking` |
 
-### Dừng / khởi động lại
+Để thử các API cần đăng nhập trên Swagger: gọi `POST /api/v1/auth/login` ở Swagger của auth-service (http://localhost:8001/docs) để lấy `access_token`, sau đó mở Swagger của service cần thử (ví dụ payment-service ở http://localhost:8004/docs), bấm **Authorize** và nhập `Bearer <access_token>`.
+
+### 6.6. Dừng và khởi động lại
 
 ```bash
-docker compose stop                 # dừng, giữ dữ liệu
-docker compose up -d                # chạy lại
-docker compose down -v              # xoá sạch, lần chạy sau trở về dữ liệu mẫu ban đầu
-docker compose logs -f payment-service
+docker compose stop                       # dừng, giữ nguyên dữ liệu
+docker compose up -d --wait               # chạy lại
+docker compose logs -f payment-service    # xem log của một service
+docker compose down -v                    # xoá container và toàn bộ dữ liệu
 ```
 
----
+`docker compose down -v` xoá luôn database. Lần chạy sau hệ thống tự nạp lại dữ liệu mẫu ban đầu, dùng khi muốn đưa dữ liệu về trạng thái gốc.
 
-## 5. Hướng dẫn sử dụng nhanh
+## 7. Hướng dẫn sử dụng
 
-**Tài khoản demo** (mật khẩu chung `123456`): `minhnguyen` · `thuha` · `quocbao` · `itdu`, cùng 6 tài khoản phụ đã có lịch sử giao dịch mẫu (`ngoclan`, `ducthinh`, `hoangyen`, `giahan`, `tuananh`, `camtu`)
-**MSSV demo:** `522H0001` · `522H0002` · `522H0003` · `522H0004` *(đã đóng)* · `522H0005`
+### 7.1. Dữ liệu mẫu
 
-1. Mở <http://localhost:3000>, đăng nhập `minhnguyen` / `123456`.
-2. Nhập MSSV `522H0001` → **Tra cứu** → hệ thống hiện tên sinh viên và học phí phải đóng.
-3. Tick **đồng ý điều khoản** → **Xác nhận giao dịch**.
-4. Mở <http://localhost:8025>, lấy **mã OTP 6 chữ số** trong email vừa nhận.
-5. Nhập OTP → **Xác nhận** → xem kết quả, số dư mới và biên lai trong MailHog.
-6. Tab **Lịch sử giao dịch** để xem giao dịch và biến động số dư.
+Tài khoản đăng nhập, mật khẩu chung `123456`:
 
-Chi tiết từng màn hình và kịch bản demo đầy đủ: [docs/05-huong-dan-su-dung-va-demo.md](docs/05-huong-dan-su-dung-va-demo.md).
+| Username | Số dư ban đầu | Ghi chú |
+|---|---|---|
+| `minhnguyen` | 50.000.000 đ | Tài khoản chính để demo |
+| `thuha` | 20.000.000 đ | Dùng cùng `minhnguyen` khi demo hai người đóng một khoản học phí |
+| `quocbao` | 15.000.000 đ | |
+| `itdu` | 1.000.000 đ | Số dư thấp, dùng để thử trường hợp không đủ tiền |
 
----
+Ngoài ra còn 6 tài khoản phụ (`ngoclan`, `ducthinh`, `hoangyen`, `giahan`, `tuananh`, `camtu`) dùng để tạo sẵn lịch sử giao dịch.
 
-## 6. Kiểm thử tự động
+MSSV dùng để tra cứu:
+
+| MSSV | Học phí | Trạng thái |
+|---|---|---|
+| `522H0001` | 9.500.000 đ | Chưa đóng |
+| `522H0002` | 8.750.000 đ | Chưa đóng |
+| `522H0003` | 10.200.000 đ | Chưa đóng |
+| `522H0004` | 7.300.000 đ | Đã đóng |
+| `522H0005` | 11.000.000 đ | Chưa đóng |
+
+Danh sách đầy đủ ở `docs/05-huong-dan-su-dung-va-demo.md`. Số dư và trạng thái học phí sẽ thay đổi sau khi demo hoặc chạy test.
+
+### 7.2. Thanh toán học phí
+
+1. Mở http://localhost:3000 và đăng nhập bằng `minhnguyen` / `123456`.
+2. Thông tin người nộp tiền (họ tên, số điện thoại, email) được lấy từ tài khoản đang đăng nhập và không sửa được.
+3. Nhập MSSV `522H0001`, bấm **Tra cứu**. Hệ thống hiện tên sinh viên và số tiền cần đóng.
+4. Đánh dấu đồng ý điều khoản rồi bấm **Xác nhận giao dịch**. Nút này chỉ bật khi khoản học phí chưa đóng và số dư đủ để thanh toán.
+5. Mở MailHog (http://localhost:8025), lấy mã OTP 6 chữ số trong email vừa nhận, nhập vào hộp thoại OTP và bấm **Xác nhận**. Mã có hiệu lực 5 phút; bấm **Gửi lại mã** thì mã cũ mất hiệu lực.
+6. Hệ thống hiển thị kết quả giao dịch và số dư mới; email biên lai được gửi về MailHog.
+7. Tab **Lịch sử giao dịch** hiển thị các giao dịch đã thực hiện và biến động số dư.
+
+Kịch bản demo đầy đủ, gồm các trường hợp lỗi (OTP sai, học phí đã đóng, không đủ số dư) và hai tình huống đồng thời, nằm ở `docs/05-huong-dan-su-dung-va-demo.md`.
+
+## 8. Kiểm thử tự động
+
+### 8.1. Cài môi trường test
+
+Nếu đã chạy `setup.sh` trên máy có Python 3.11 thì `.venv` đã có sẵn, bỏ qua bước này.
 
 ```bash
 python3.11 -m venv .venv
-./.venv/bin/python3.11 -m pip install -r tests/requirements.txt
-./.venv/bin/python3.11 -m pytest tests/unit -v          # không cần Docker
-./.venv/bin/python3.11 -m pytest -m unit -v             # chọn theo marker
-./.venv/bin/python3.11 -m pytest                       # toàn bộ, cần stack đang chạy
-./.venv/bin/python3.11 -m pytest tests/test_03_concurrency.py -v
-./.venv/bin/python3.11 -m pytest tests/test_04_reconciliation.py -v
+.venv/bin/python -m pip install -r tests/requirements.txt
 ```
 
-Unit test chạy **không cần Docker**, kiểm tra logic thuần và tracing với exporter in-memory. Integration/E2E gọi hệ thống qua API Gateway và **lấy mã OTP từ MailHog**. Các test concurrency/recovery chạy trên PostgreSQL thật, không dùng mock; test lỗi saga giả lập mất phản hồi ở tầng HTTP sau khi thao tác phía service kia đã commit. Không chạy các test song song với nhau vì chúng dùng chung tài khoản demo.
+Trên Windows, thay `.venv/bin/python` bằng `.venv\Scripts\python`.
+
+### 8.2. Chạy test
+
+```bash
+.venv/bin/python -m pytest tests/unit -v
+.venv/bin/python -m pytest -v
+.venv/bin/python -m pytest tests/test_03_concurrency.py -v
+```
+
+Lệnh thứ nhất chỉ chạy unit test, không cần Docker. Lệnh thứ hai chạy toàn bộ test và cần hệ thống đang chạy. Lệnh thứ ba chạy riêng hai tình huống đồng thời của đề bài.
 
 | File | Nội dung | Số test |
-|---|---|---|
+|---|---|:-:|
+| `tests/unit/` | Logic OTP, JWT, template email, quyết định đối soát, tracing | 42 |
 | `tests/test_01_payment_flow.py` | Đăng nhập, phân quyền, tra cứu, luồng thanh toán đầu-cuối, thiếu số dư, học phí đã đóng, idempotency | 11 |
-| `tests/test_02_otp.py` | Hạn 5 phút, mã sai, **dùng một lần**, gắn đúng giao dịch, gửi lại mã, khoá sau 5 lần sai, hết hạn | 7 |
-| `tests/test_03_concurrency.py` | Hai tình huống đồng thời của đề bài + xác nhận trùng lặp | 3 |
-| `tests/unit/` | OTP, JWT, email, quyết định đối soát, OpenTelemetry in-memory | 42 |
-| `tests/test_04_reconciliation.py` | Crash recovery, refund, khóa dòng, worker đồng thời, job nền | 15 |
-| `tests/test_05_tracing.py` | Jaeger trace xuyên 6 service, parent-child và dữ liệu nhạy cảm | 1 |
-| `tests/test_06_saga_recovery.py` | Mất phản hồi sau commit, dependency lỗi/phục hồi, foreground exclusion | 5 |
-| `tests/test_07_migration_and_idempotency.py` | Nâng cấp schema và kiểm tra idempotency sổ cái | 5 |
+| `tests/test_02_otp.py` | OTP sai, dùng một lần, gắn đúng giao dịch, gửi lại mã, khoá sau 5 lần sai, hết hạn | 7 |
+| `tests/test_03_concurrency.py` | Nhiều giao dịch trên một tài khoản, nhiều tài khoản cùng đóng một khoản học phí, xác nhận trùng lặp | 3 |
+| `tests/test_04_reconciliation.py` | Job đối soát: phục hồi giao dịch treo, hoàn tiền, khoá dòng, nhiều worker chạy song song | 15 |
+| `tests/test_05_tracing.py` | Trace xuyên các service trên Jaeger | 1 |
+| `tests/test_06_saga_recovery.py` | Mất phản hồi sau khi service khác đã commit, service phụ thuộc lỗi rồi phục hồi | 5 |
+| `tests/test_07_migration_and_idempotency.py` | Nâng cấp schema database và idempotency của sổ cái | 5 |
 
-> Test `test_otp_het_han_bi_tu_choi` bị skip ở cấu hình mặc định vì phải chờ hết 5 phút. Chạy nó bằng cách rút ngắn TTL:
-> ```bash
-> OTP_TTL_SECONDS=8 docker compose up -d --no-deps --wait otp-service
-> OTP_TTL_SECONDS=8 ./.venv/bin/python3.11 -m pytest tests/test_02_otp.py::test_otp_het_han_bi_tu_choi
-> docker compose up -d --no-deps --wait otp-service     # trả lại TTL trong cấu hình, mặc định 300 giây
-> ```
+Lưu ý khi chạy test:
 
-Kết quả chạy ngày 14/09/2026: **88 passed, 1 skipped** trong 53,25 giây; ca OTP hết hạn chạy riêng với TTL 8 giây: **1 passed**. File JUnit của hai lượt chạy nằm trong `docs/report-assets/`.
+- Integration test gọi hệ thống qua API Gateway như một client thật và đọc mã OTP từ MailHog, nên phải chạy `docker compose up -d --wait` trước.
+- Các test dùng chung tài khoản demo nên không chạy nhiều lượt test cùng lúc, và không vừa chạy test vừa thao tác trên giao diện. Test làm thay đổi số dư của tài khoản demo.
+- Test OTP hết hạn (`test_otp_het_han_bi_tu_choi`) được bỏ qua ở cấu hình mặc định vì phải chờ đủ 5 phút. Muốn chạy riêng thì tạm giảm thời hạn OTP, chạy test, rồi trả lại cấu hình cũ:
 
----
-
-## 7. Cấu trúc thư mục
-
-```
-.
-├── docker-compose.yml            # 11 container: 7 service + postgres + mailhog + web + jaeger
-├── setup.sh                      # cài đặt và khởi chạy bằng một lệnh
-├── .env.example                  # cấu hình mẫu
-├── pytest.ini
-├── db/init/                      # SQL tạo 6 database (database-per-service)
-├── services/
-│   ├── Dockerfile                # dùng chung, chọn service bằng --build-arg SERVICE
-│   ├── requirements.txt
-│   ├── common/                   # thư viện dùng chung
-│   │   ├── app.py                #   factory FastAPI + health check
-│   │   ├── config.py             #   cấu hình từ biến môi trường
-│   │   ├── db.py                 #   engine/session, chờ database sẵn sàng
-│   │   ├── errors.py             #   APIError + error response thống nhất
-│   │   ├── http.py               #   client gọi service nội bộ, giữ nguyên mã lỗi
-│   │   ├── observability.py      #   OpenTelemetry + log JSON + X-Request-Id
-│   │   └── security.py           #   JWT, dependency xác thực, internal token
-│   ├── api-gateway/app/main.py
-│   ├── auth-service/app/         # models · schemas · seed · main
-│   ├── account-service/app/      # khoá dòng, sổ cái, idempotency
-│   ├── tuition-service/app/      # công nợ, gạch nợ một lần duy nhất
-│   ├── payment-service/app/      # orchestrator saga + payment_events
-│   ├── otp-service/app/          # OTP một lần, hạn 5 phút
-│   └── notification-service/app/ # SMTP + template email
-├── web/
-│   ├── nginx.conf                # phục vụ tĩnh + proxy /api → gateway (cùng origin)
-│   └── html/                     # index.html · styles.css · app.js
-├── scripts/seed_demo.py          # tạo lịch sử giao dịch mẫu
-├── tests/                        # unit, integration/E2E, concurrency, recovery test
-└── docs/                         # tài liệu thiết kế 01–05, báo cáo Word/PDF, slide, minh chứng kiểm thử
+```bash
+OTP_TTL_SECONDS=8 docker compose up -d --no-deps --wait otp-service
+OTP_TTL_SECONDS=8 .venv/bin/python -m pytest tests/test_02_otp.py::test_otp_het_han_bi_tu_choi -v
+docker compose up -d --no-deps --wait otp-service
 ```
 
----
+### 8.3. Kết quả
 
-## 8. Đối chiếu với yêu cầu đề bài
+Lượt chạy ghi trong báo cáo (14/09/2026): 88 passed, 1 skipped. Test OTP hết hạn chạy riêng với thời hạn 8 giây: 1 passed. File JUnit XML của hai lượt chạy nằm trong `docs/report-assets/`.
 
-| Yêu cầu | Hiện thực | Kiểm chứng |
+Kiểm tra lại trên chính bản nộp này (03/12/2026): giải nén vào thư mục mới, chạy `bash setup.sh` rồi chạy toàn bộ test, kết quả 88 passed, 1 skipped trong 45 giây; test OTP hết hạn chạy riêng: 1 passed.
+
+## 9. Xem dữ liệu trong PostgreSQL
+
+Mở `psql` có sẵn trong container, không cần cài PostgreSQL trên máy:
+
+```bash
+docker compose exec postgres psql -U ibanking -d tuitiondb
+```
+
+Một số lệnh trong `psql`:
+
+```sql
+\dt
+SELECT student_code, amount, status FROM tuition_fees ORDER BY student_code;
+\q
+```
+
+Có thể kết nối bằng DBeaver hoặc pgAdmin: host `localhost`, port `5433`, database `postgres`, user/password `ibanking` (bật tuỳ chọn hiển thị tất cả database).
+
+| Database | Bảng chính |
+|---|---|
+| `authdb` | `users` |
+| `accountdb` | `accounts`, `ledger_entries` |
+| `tuitiondb` | `students`, `tuition_fees` |
+| `paymentdb` | `payments`, `payment_events` |
+| `otpdb` | `otp_codes` |
+| `notificationdb` | `email_logs` |
+
+## 10. Tài liệu kèm theo
+
+| Tài liệu | Nội dung |
+|---|---|
+| `docs/01-phan-tich-nghiep-vu.md` | Use Case Diagram, đặc tả use case, sơ đồ trạng thái, ERD, ràng buộc dữ liệu |
+| `docs/02-kien-truc-microservices.md` | Microservices Architecture Diagram, trách nhiệm từng service, cách giao tiếp, sequence diagram |
+| `docs/03-thiet-ke-rest-api.md` | Thiết kế REST API: URI, method, request/response, status code, mã lỗi |
+| `docs/04-transaction-concurrency.md` | Transaction, saga bù trừ, khoá dòng, hai tình huống đồng thời, job đối soát |
+| `docs/05-huong-dan-su-dung-va-demo.md` | Dữ liệu mẫu, hướng dẫn sử dụng, kịch bản demo, câu hỏi thường gặp |
+| `docs/BaoCao.docx`, `docs/BaoCao.pdf` | Báo cáo đồ án |
+| `docs/Slide.pptx` | Slide thuyết trình |
+| `docs/report-assets/` | Ảnh minh hoạ và kết quả chạy test |
+
+## 11. Đối chiếu với yêu cầu đề bài
+
+| Yêu cầu | Cách hiện thực | Kiểm chứng |
 |---|---|---|
-| Đăng nhập username/password | `auth-service`, bcrypt + JWT | `test_login_*` |
-| Quản lý họ tên, SĐT, email, số dư, lịch sử | `auth-service` + `account-service` | Giao diện · `test_luong_thanh_toan_*` |
+| Đăng nhập bằng username/password | `auth-service`, bcrypt và JWT | `test_login_*` |
+| Quản lý họ tên, SĐT, email, số dư, lịch sử giao dịch | `auth-service` và `account-service` | Giao diện, `test_luong_thanh_toan_*` |
 | Tra cứu học phí theo MSSV | `GET /api/v1/tuitions/{mssv}` | `test_tra_cuu_*` |
-| Chỉ thanh toán **toàn bộ** học phí | Không có tham số số tiền; luôn lấy `amount` của khoản nợ | Thiết kế API |
-| Số dư ≥ số tiền | Kiểm tra 2 lần: lúc tạo và lúc trừ tiền (trong khoá) | `test_khong_du_so_du_*` |
-| OTP gửi qua email, hạn 5 phút | `otp-service` + `notification-service` + SMTP | `test_otp_co_han_dung_5_phut` |
-| OTP gắn giao dịch, dùng một lần, không trùng | Partial unique index + `ACTIVE → USED` trong khoá | `test_otp_chi_dung_duoc_mot_lan`, `test_otp_gan_voi_dung_mot_giao_dich` |
-| Kiểm tra lại dữ liệu trước khi trừ tiền | `SELECT ... FOR UPDATE` rồi mới so số dư | `docs/04` §4.2 |
-| Không chi tiêu vượt số dư (đồng thời) | Khoá dòng + `CHECK balance >= 0` | `test_51_nhieu_giao_dich_tren_cung_mot_tai_khoan` |
-| Học phí chỉ thanh toán thành công một lần | Khoá dòng + partial unique index + hoàn tiền bù trừ | `test_52_nhieu_tai_khoan_thanh_toan_cung_mot_hoc_phi` |
-| Nhất quán số dư / học phí / lịch sử | Transaction ACID cục bộ + saga có bù trừ | `docs/04` · bảng lịch sử trên giao diện |
-| REST API đầy đủ | 11 API nghiệp vụ + 3 endpoint hệ thống + 14 API nội bộ, OpenAPI tự sinh | `docs/03` · Swagger |
-| Database phù hợp | PostgreSQL, 6 database riêng, constraint đầy đủ | `docs/01` §1.4 |
-| Kiến trúc Microservices | 6 service + gateway, container & database riêng | `docs/02` |
-| Web Application | HTML/CSS/JS thuần + nginx, tích hợp thật với API | <http://localhost:3000> |
-| Tài liệu cài đặt/chạy/sử dụng | README + 5 tài liệu trong `docs/` | Bạn đang đọc |
+| Chỉ thanh toán toàn bộ học phí | API không nhận số tiền, luôn lấy đúng số tiền của khoản học phí | `docs/03` |
+| Số dư phải lớn hơn hoặc bằng số tiền | Kiểm tra lúc tạo giao dịch và kiểm tra lại khi trừ tiền (trong khoá) | `test_khong_du_so_du_*` |
+| OTP gửi qua email, hiệu lực 5 phút | `otp-service`, `notification-service`, SMTP | `test_otp_co_han_dung_5_phut` |
+| OTP gắn giao dịch, dùng một lần, không trùng | Partial unique index, chuyển `ACTIVE` sang `USED` trong khoá | `test_otp_chi_dung_duoc_mot_lan`, `test_otp_gan_voi_dung_mot_giao_dich` |
+| Kiểm tra lại dữ liệu trước khi trừ tiền | `SELECT ... FOR UPDATE` rồi mới so sánh số dư | `docs/04` mục 4.2 |
+| Không chi tiêu vượt số dư khi có giao dịch đồng thời | Khoá dòng tài khoản và `CHECK (balance >= 0)` | `test_51_nhieu_giao_dich_tren_cung_mot_tai_khoan` |
+| Một khoản học phí chỉ được thanh toán thành công một lần | Khoá dòng học phí, partial unique index, hoàn tiền cho giao dịch thua | `test_52_nhieu_tai_khoan_thanh_toan_cung_mot_hoc_phi` |
+| Số dư, học phí, lịch sử giao dịch nhất quán | Transaction cục bộ trong từng service và saga có bù trừ | `docs/04`, tab lịch sử trên giao diện |
+| REST API đầy đủ | 11 API nghiệp vụ, 3 endpoint hệ thống, 14 API nội bộ; tài liệu OpenAPI sinh tự động | `docs/03`, Swagger |
+| Database phù hợp | PostgreSQL, 6 database riêng, có constraint | `docs/01` mục 1.4 |
+| Kiến trúc Microservices | 6 service và API Gateway, mỗi service một container và database riêng | `docs/02` |
+| Web Application | HTML/CSS/JavaScript gọi API thật qua gateway | http://localhost:3000 |
+| Tài liệu cài đặt, khởi chạy, sử dụng | README này và 5 tài liệu trong `docs/` | Mục 6 và 7 |
 
-**Các điểm nâng cao:** API Gateway · idempotency · saga bù trừ + job đối soát PROCESSING · OpenTelemetry/Jaeger + JSON log liên kết trace · OpenAPI · unit/integration/E2E/concurrency/recovery test · Docker Compose có health check.
+Phần mở rộng thêm: API Gateway, idempotency cho các thao tác tiền, saga có bù trừ và job đối soát giao dịch treo, OpenTelemetry/Jaeger và log JSON có request id, tài liệu OpenAPI, unit/integration/E2E/concurrency/recovery test, Docker Compose có health check.
 
-**Hạn chế:** Jaeger lưu trace trong bộ nhớ (mất khi khởi động lại); chưa có message broker/outbox; giới hạn của job đối soát và khoá saga được nêu ở `docs/04` mục 4.7.
+Hạn chế: Jaeger lưu trace trong bộ nhớ nên mất khi khởi động lại; hệ thống chưa dùng message broker hay outbox; các giới hạn của job đối soát và khoá trong saga được trình bày ở `docs/04` mục 4.7.
 
----
+## 12. Xử lý sự cố
 
-## 9. Xử lý sự cố
-
-| Hiện tượng | Nguyên nhân | Cách xử lý |
+| Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
 |---|---|---|
-| `port is already allocated` | Cổng bị chiếm | Đổi cổng host trong `docker-compose.yml` hoặc dừng tiến trình đang giữ cổng |
-| Service `unhealthy` lúc khởi động | PostgreSQL chưa sẵn sàng | Chờ thêm ~30 giây; service tự retry. Xem `docker compose logs <service>` |
-| Không thấy email OTP | MailHog chưa chạy | `docker compose ps mailhog` · `docker compose logs notification-service` |
-| Đăng nhập báo lỗi mạng | Gateway chưa lên | `curl http://localhost:8080/health` |
-| Muốn về dữ liệu mẫu ban đầu | Dữ liệu đã bị test/demo thay đổi | `docker compose down -v && docker compose up -d` |
-| Test báo "Hệ thống chưa sẵn sàng" | Stack chưa chạy | `docker compose up -d` rồi chạy lại `pytest` |
+| `port is already allocated` | Cổng đang bị chương trình khác dùng | Tắt chương trình đó hoặc đổi cổng host trong `docker-compose.yml` |
+| Service ở trạng thái `unhealthy` khi mới khởi động | PostgreSQL chưa sẵn sàng | Chờ thêm khoảng 30 giây, xem `docker compose logs <tên-service>` |
+| Không thấy email OTP | MailHog hoặc notification-service chưa chạy | `docker compose ps mailhog`, `docker compose logs notification-service` |
+| Đăng nhập báo lỗi kết nối | API Gateway chưa chạy | `curl http://localhost:8080/health` |
+| Test báo hệ thống chưa sẵn sàng | Chưa khởi động Docker Compose | `docker compose up -d --wait` rồi chạy lại test |
+| `./setup.sh: Permission denied` | File mất quyền thực thi khi giải nén | Chạy `bash setup.sh` |
+| Muốn quay về dữ liệu mẫu ban đầu | Dữ liệu đã thay đổi sau khi demo hoặc chạy test | `docker compose down -v` rồi `docker compose up -d --wait` |
